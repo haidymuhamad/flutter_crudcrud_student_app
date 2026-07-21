@@ -12,209 +12,177 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final ApiService apiService = ApiService();
 
-  List<Student> students = [];
-
   final TextEditingController nameController = TextEditingController();
   final TextEditingController ageController = TextEditingController();
   final TextEditingController departmentController = TextEditingController();
 
+  List<Student> students = [];
+  bool isLoading = true;
+
   @override
   void initState() {
     super.initState();
-    loadStudents();
+    fetchStudents();
   }
 
-  Future<void> loadStudents() async {
-    students = await apiService.getStudents();
+  Future<void> fetchStudents() async {
+    if (!mounted) return;
 
-    for (var s in students) {
-      print("Student name: ${s.name}");
-      print("Student id: ${s.id}");
+    setState(() => isLoading = true);
+
+    try {
+      final data = await apiService.getStudents();
+
+      if (!mounted) return;
+
+      setState(() {
+        students = data;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => isLoading = false);
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Error: $e")));
     }
-
-    setState(() {});
-  }
-
-  Future<void> showUpdateDialog(Student student) async {
-    final TextEditingController updateNameController = TextEditingController(
-      text: student.name,
-    );
-
-    final TextEditingController updateAgeController = TextEditingController(
-      text: student.age.toString(),
-    );
-
-    final TextEditingController updateDepartmentController =
-        TextEditingController(text: student.department);
-
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text("Update Student"),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: updateNameController,
-                  decoration: const InputDecoration(labelText: "Name"),
-                ),
-                TextField(
-                  controller: updateAgeController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: "Age"),
-                ),
-                TextField(
-                  controller: updateDepartmentController,
-                  decoration: const InputDecoration(labelText: "Department"),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text("Cancel"),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Student updatedStudent = Student(
-                  id: student.id,
-                  name: updateNameController.text,
-                  age: int.parse(updateAgeController.text),
-                  department: updateDepartmentController.text,
-                );
-
-                await apiService.updateStudent(updatedStudent);
-
-                await loadStudents();
-
-                Navigator.pop(context);
-              },
-              child: const Text("Save"),
-            ),
-          ],
-        );
-      },
-    );
   }
 
   Future<void> addStudent() async {
-    try {
-      Student student = Student(
-        name: nameController.text,
-        age: int.parse(ageController.text),
-        department: departmentController.text,
-      );
-
-      await apiService.addStudent(student);
-
-      await loadStudents();
-
-      nameController.clear();
-      ageController.clear();
-      departmentController.clear();
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Student Added")));
-    } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    if (nameController.text.isEmpty ||
+        ageController.text.isEmpty ||
+        departmentController.text.isEmpty) {
+      return;
     }
+
+    Student student = Student(
+      name: nameController.text,
+      age: int.parse(ageController.text),
+      department: departmentController.text,
+    );
+
+    await apiService.addStudent(student);
+
+    nameController.clear();
+    ageController.clear();
+    departmentController.clear();
+
+    fetchStudents();
   }
 
-  Future<void> showPatchDialog(Student student) async {
-    final TextEditingController departmentController = TextEditingController(
+  void showUpdateDialog(Student student) {
+    TextEditingController name = TextEditingController(text: student.name);
+    TextEditingController age = TextEditingController(
+      text: student.age.toString(),
+    );
+    TextEditingController department = TextEditingController(
       text: student.department,
     );
 
-    await showDialog(
+    showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text("Update Department"),
-          content: TextField(
-            controller: departmentController,
-            decoration: const InputDecoration(labelText: "Department"),
+      builder: (_) => AlertDialog(
+        title: const Text("Update Student"),
+        content: SingleChildScrollView(
+          child: Column(
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: "Name"),
+              ),
+              TextField(
+                controller: age,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: "Age"),
+              ),
+              TextField(
+                controller: department,
+                decoration: const InputDecoration(labelText: "Department"),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text("Cancel"),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  print("1. Save button pressed");
-                  print("PATCH ID: ${student.id}");
-
-                  await apiService.patchStudent(
-                    student.id!,
-                    departmentController.text,
-                  );
-
-                  print("2. PATCH finished");
-
-                  Navigator.pop(context);
-
-                  print("3. Dialog closed");
-
-                  await loadStudents();
-
-                  print("4. Students loaded");
-                } catch (e) {
-                  print("PATCH ERROR: $e");
-
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text("Error: $e")));
-                }
-              },
-              child: const Text("Save"),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> deleteStudent(Student student) async {
-    bool? confirm = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Delete Student"),
-        content: Text("Are you sure you want to delete ${student.name}?"),
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text("No"),
+            child: const Text("Cancel"),
+            onPressed: () => Navigator.pop(context),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("Yes"),
+            child: const Text("Update"),
+            onPressed: () async {
+              Student updated = Student(
+                id: student.id,
+                name: name.text,
+                age: int.parse(age.text),
+                department: department.text,
+              );
+
+              await apiService.updateStudent(updated);
+
+              Navigator.pop(context);
+              fetchStudents();
+            },
           ),
         ],
       ),
     );
+  }
 
-    if (confirm == true) {
-      await apiService.deleteStudent(student.id!);
+  void showPatchDialog(Student student) {
+    TextEditingController department = TextEditingController(
+      text: student.department,
+    );
 
-      await loadStudents();
-    }
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Patch Department"),
+        content: TextField(
+          controller: department,
+          decoration: const InputDecoration(labelText: "Department"),
+        ),
+        actions: [
+          TextButton(
+            child: const Text("Cancel"),
+            onPressed: () => Navigator.pop(context),
+          ),
+          ElevatedButton(
+            child: const Text("Patch"),
+            onPressed: () async {
+              await apiService.patchStudent(
+                student.id!,
+                department.text.trim(),
+              );
+
+              Navigator.pop(context);
+
+              await fetchStudents();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> deleteStudent(String id) async {
+    await apiService.deleteStudent(id);
+    fetchStudents();
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    ageController.dispose();
+    departmentController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Student CRUD"), centerTitle: true),
+      appBar: AppBar(title: const Text("CRUD"), centerTitle: true),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -226,9 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
-
             const SizedBox(height: 10),
-
             TextField(
               controller: ageController,
               keyboardType: TextInputType.number,
@@ -237,9 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
-
             const SizedBox(height: 10),
-
             TextField(
               controller: departmentController,
               decoration: const InputDecoration(
@@ -248,8 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            const SizedBox(height: 20),
-
+            const SizedBox(height: 15),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -257,73 +220,70 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: const Text("Add Student"),
               ),
             ),
-
             const SizedBox(height: 20),
-
             Expanded(
-              child: ListView.builder(
-                itemCount: students.length,
-                itemBuilder: (context, index) {
-                  Student student = students[index];
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : students.isEmpty
+                  ? const Center(child: Text("No Students"))
+                  : RefreshIndicator(
+                      onRefresh: fetchStudents,
+                      child: ListView.builder(
+                        itemCount: students.length,
+                        itemBuilder: (context, index) {
+                          Student student = students[index];
 
-                  return Card(
-                    elevation: 3,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            student.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: ListTile(
+                              title: Text(student.name),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text("Age: ${student.age}"),
+                                  Text("Department: ${student.department}"),
+                                  Text("ID: ${student.id}"),
+                                ],
+                              ),
+                              trailing: SizedBox(
+                                width: 120,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.edit,
+                                        color: Colors.blue,
+                                      ),
+                                      tooltip: "PUT",
+                                      onPressed: () =>
+                                          showUpdateDialog(student),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.update,
+                                        color: Colors.orange,
+                                      ),
+                                      tooltip: "PATCH",
+                                      onPressed: () => showPatchDialog(student),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.delete,
+                                        color: Colors.red,
+                                      ),
+                                      tooltip: "DELETE",
+                                      onPressed: () =>
+                                          deleteStudent(student.id!),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
-
-                          const SizedBox(height: 5),
-
-                          Text("Age: ${student.age}"),
-
-                          Text("Department: ${student.department}"),
-
-                          const SizedBox(height: 10),
-
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit),
-                                tooltip: "PUT",
-                                onPressed: () {
-                                  showUpdateDialog(student);
-                                },
-                              ),
-
-                              IconButton(
-                                icon: const Icon(Icons.update),
-                                tooltip: "PATCH",
-                                onPressed: () {
-                                  showPatchDialog(student);
-                                },
-                              ),
-
-                              IconButton(
-                                icon: const Icon(Icons.delete),
-                                tooltip: "DELETE",
-                                onPressed: () {
-                                  deleteStudent(student);
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
+                          );
+                        },
                       ),
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),

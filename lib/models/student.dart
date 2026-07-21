@@ -13,10 +13,10 @@ class Student {
 
   factory Student.fromJson(Map<String, dynamic> json) {
     return Student(
-      id: json['_id'],
-      name: json['name'],
-      age: json['age'],
-      department: json['department'],
+      id: json["_id"],
+      name: json["name"],
+      age: json["age"],
+      department: json["department"],
     );
   }
 

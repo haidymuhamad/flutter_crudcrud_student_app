@@ -2,12 +2,10 @@ import 'package:dio/dio.dart';
 import '../models/student.dart';
 
 class ApiService {
-  final Dio dio = Dio(
-    BaseOptions(headers: {"Content-Type": "application/json"}),
-  );
+  final Dio dio = Dio();
 
   final String baseUrl =
-      "https://crudcrud.com/api/16ecb1810b264c718c616e83a2e015c9/students";
+      "https://crudcrud.com/api/ad36a37e55aa4e02ac37a92f54b154b1/students";
 
   Future<void> addStudent(Student student) async {
     await dio.post(baseUrl, data: student.toJson());
@@ -27,28 +25,24 @@ class ApiService {
 
   Future<void> patchStudent(String id, String department) async {
     try {
-      print("PATCH URL:");
-      print("$baseUrl/$id");
-
-      print("PATCH DATA:");
-      print({"department": department});
-
       Response response = await dio.patch(
         "$baseUrl/$id",
         data: {"department": department},
+        options: Options(headers: {"Content-Type": "application/json"}),
       );
 
-      print("SUCCESS");
+      print("PATCH SUCCESS");
       print(response.statusCode);
+      print(response.data);
     } on DioException catch (e) {
-      print("ERROR TYPE: ${e.type}");
-      print("ERROR MESSAGE: ${e.message}");
-      print("Status Code: ${e.response?.statusCode}");
-      print("Response: ${e.response?.data}");
-
-      rethrow;
+      print("PATCH ERROR");
+      print(e.response?.statusCode);
+      print(e.response?.data);
     }
   }
+  /*Future<void> patchStudent(String id, String department) async {
+    await dio.patch("$baseUrl/$id", data: {"department": department});
+  }*/
 
   Future<void> deleteStudent(String id) async {
     await dio.delete("$baseUrl/$id");
